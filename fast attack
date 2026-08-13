@@ -1,0 +1,53 @@
+local rs = game:GetService("ReplicatedStorage")
+local lp = game:GetService("Players").LocalPlayer
+
+local net = rs:WaitForChild("Modules"):WaitForChild("Net")
+local hit = net:WaitForChild("RE/RegisterHit")
+local atk = net:WaitForChild("RE/RegisterAttack")
+
+local id, token, got = nil, nil, false
+
+local old
+old = hookmetamethod(game, "__namecall", function(self, ...)
+    local m, args = getnamecallmethod(), {...}
+    if not got and m == "FireServer" and self == hit then
+        pcall(function()
+            local p = args[1]
+            if typeof(p) == "Instance" then
+                local mdl = p:FindFirstAncestorWhichIsA("Model")
+                if mdl and mdl:IsDescendantOf(workspace.Enemies) and string.find(string.lower(mdl.Name), "bandit") and args[4] then
+                    id, token, got = args[4], args[2], true
+                    print("Nhận diện thành công!")
+                end
+            end
+        end)
+    end
+    return old(self, ...)
+end)
+
+task.spawn(function()
+    while not got do task.wait(0.5) end
+    print("Bắt đầu càn quét...")
+    while true do
+        task.wait(0.25)
+        local char = lp.Character
+        if char and char:FindFirstChild("HumanoidRootPart") then
+            local hrp = char.HumanoidRootPart
+            if workspace:FindFirstChild("Enemies") then
+                for _, e in ipairs(workspace.Enemies:GetChildren()) do
+                    local hum = e:FindFirstChildOfClass("Humanoid")
+                    local root = e:FindFirstChild("HumanoidRootPart") or e.PrimaryPart
+                    if hum and hum.Health > 0 and root and string.find(string.lower(e.Name), "bandit") then
+                        if (hrp.Position - root.Position).Magnitude <= 100 then
+                            local part = e:FindFirstChild("HumanoidRootPart") or e:FindFirstChildWhichIsA("BasePart")
+                            if part then
+                                atk:FireServer(0.5, 1)
+                                hit:FireServer(part, token or {}, nil, id)
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+end)
