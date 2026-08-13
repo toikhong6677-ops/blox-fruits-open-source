@@ -1,0 +1,88 @@
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+
+_G.BringMonster = true
+local MAX_DISTANCE = 320
+local FLY_HEIGHT = 15 -- Độ cao quái sẽ bay lên so với vị trí đứng (studs)
+local HITBOX_SIZE = Vector3.new(60, 60, 60) -- Kích thước HumanoidRootPart sau khi phóng to
+
+print("[BRING & FLY] Script đã khởi chạy!")
+
+task.spawn(function()
+    while task.wait(0.1) do
+        if _G.BringMonster then
+            local success, err = pcall(function()
+                local char = LocalPlayer.Character
+                if not char or not char:FindFirstChild("HumanoidRootPart") then
+                    print("[WARN] Chưa load xong Nhân vật / HumanoidRootPart!")
+                    return
+                end
+                
+                local hrp = char.HumanoidRootPart
+                
+                -- Vị trí cách mặt 5 studs và bay lên cao FLY_HEIGHT studs
+                local targetPos = (hrp.CFrame * CFrame.new(0, FLY_HEIGHT, -5))
+
+                -- Ép SimulationRadius
+                if sethiddenproperty then
+                    sethiddenproperty(LocalPlayer, "SimulationRadius", math.huge)
+                end
+
+                local enemiesFolder = workspace:FindFirstChild("Enemies")
+                if not enemiesFolder then
+                    print("[ERROR] Không tìm thấy 'workspace.Enemies'!")
+                    return
+                end
+
+                local enemyCount = 0
+                local bringCount = 0
+
+                for _, e in ipairs(enemiesFolder:GetChildren()) do
+                    if string.find(string.lower(e.Name), "bandit") then
+                        enemyCount = enemyCount + 1
+                        
+                        local hum = e:FindFirstChildOfClass("Humanoid")
+                        local root = e:FindFirstChild("HumanoidRootPart") or e.PrimaryPart
+                        
+                        if hum and hum.Health > 0 and root then
+                            local dist = (hrp.Position - root.Position).Magnitude
+                            if dist <= MAX_DISTANCE then
+                                -- 1. Tắt va chạm để quái không đẩy người chơi
+                                root.CanCollide = false
+                                if e:FindFirstChild("Head") then e.Head.CanCollide = false end
+
+                                -- 2. Gom và cho bay lên không trung
+                                root.CFrame = targetPos
+
+                                -- 3. Phóng to HumanoidRootPart (Hitbox)
+                                root.Size = HITBOX_SIZE
+
+                                -- 4. Neo vị trí hoặc vô hiệu hóa trọng lực tạm thời nếu quái bị rơi
+                                root.Velocity = Vector3.zero
+                                root.RotVelocity = Vector3.zero
+
+                                -- 5. Tắt animation đánh trả
+                                local animator = hum:FindFirstChildOfClass("Animator")
+                                if animator then animator:Destroy() end
+                                
+                                bringCount = bringCount + 1
+                            else
+                                print("[LOG] " .. e.Name .. " ở quá xa: " .. math.floor(dist) .. " studs")
+                            end
+                        end
+                    end
+                end
+
+                if enemyCount == 0 then
+                    print("[LOG] Không tìm thấy con Bandit nào trong workspace.Enemies")
+                else
+                    print("[SUCCESS] Đã gom & cho bay " .. bringCount .. "/" .. enemyCount .. " Bandit!")
+                end
+            end)
+
+            if not success then
+                print("[FATAL ERROR] Lỗi vòng lặp: " .. tostring(err))
+            end
+        end
+    end
+end)
